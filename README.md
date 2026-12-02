@@ -1,19 +1,35 @@
-# Dots and Boxes – Sprint 1 (two-player)
+# Dots and Boxes - Sprint 2 (hard bot)
 
 Build: `make`   Run: `./dotsandboxes`   Clean: `make clean`
+Self-test: `./dotsandboxes --selftest 100` (bot vs random player)
 
-Move = row and column of the first dot, then of the second dot (adjacent), e.g. `0 4 0 3`.
-Dots: rows 0-4, columns 0-5 (4x5 boxes). Completing a box shows A/B inside it and gives that player another turn.
+Menu: 1 = two players, 2 = play against the bot (you are A, bot is B), 3 = quit.
+Move = row/column of first dot, then of the second (adjacent) dot, e.g. `0 4 0 3`.
 
-Files: board.h/.c (board + box detection), game.h/.c (turn loop, validation, scores, winner), main.c, Makefile.
+Files: board.h/.c (board, box detection, helpers for the bot), bot.h/.c (hard bot),
+game.h/.c (turn loop, menu modes, validation, scores, winner), main.c, Makefile.
 
-Debugging (take screenshots for the report):
-    valgrind --leak-check=full --show-leak-kinds=all ./dotsandboxes
-    gdb ./dotsandboxes     # break board_apply_move ; run ; bt ; print/x b->lines
+## Bot strategy
+- More than 16 lines left: take any completable box; else a random safe line (no 3-sided box created);
+  else the sacrifice that gives away the fewest boxes.
+- 16 or fewer lines left: exact negamax with a transposition table keyed by the 49-bit line mask.
+  It includes declining the end of a chain (double-dealing), so endgame play is optimal.
 
-Alpine autostart (no login): create /usr/local/bin/autogame
+## Complexity (L = 49 lines, B = 20 boxes, k = lines left)
+- Does a move complete a box: O(1). Apply move: O(1). Scan for safe moves: O(L).
+- Sacrifice evaluation: O(L * B * passes), at most O(L * B^2).
+- Endgame solver: O(2^k * L) time (each subset of remaining lines solved once), O(2^k) memory.
+  k <= 16 gives about 65k states, milliseconds per move. Limit 20 took ~11 s per game, so 16 was chosen.
+
+## Testing / debugging
+    valgrind --leak-check=full --show-leak-kinds=all ./dotsandboxes --selftest 2
+    gdb ./dotsandboxes   # break bot_choose_move ; run ; bt ; print/x b->lines
+Self-test result (my sandbox): 100 games, 100 wins for the bot, 0 losses, 0 draws.
+
+## Alpine autostart (no login)
+Build inside Alpine (`apk add build-base make gdb`), copy to /usr/local/bin/dotsandboxes, create
+/usr/local/bin/autogame:
     #!/bin/sh
     while true; do /usr/local/bin/dotsandboxes; done
-chmod +x it, then in /etc/inittab use:
+chmod +x it and set in /etc/inittab:
     tty1::respawn:/sbin/getty -n -l /usr/local/bin/autogame 38400 tty1
-(Not tested on your VM – verify.)

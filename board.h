@@ -35,6 +35,12 @@ int board_is_drawn(const Board *b, int line);
 /* Draw a line for player (0 = A, 1 = B). Returns boxes completed. */
 int board_apply_move(Board *b, int line, int player);
 
+/* Helpers used by the bot. */
+LineMask board_box_mask(int box);              /* the 4 lines around a box   */
+int board_line_box(int line, int i);           /* i-th box (0/1) touching line, -1 if none */
+int board_box_sides(LineMask lines, int box);  /* how many sides are drawn   */
+void board_line_to_dots(int line, int *r1, int *c1, int *r2, int *c2);
+
 int board_is_full(const Board *b);
 void board_print(const Board *b);
 

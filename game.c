@@ -1,8 +1,10 @@
 #include "game.h"
 
 #include "board.h"
+#include "bot.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define STARS "*****************************************************************************"
@@ -51,7 +53,7 @@ static void print_state(const Board *b) {
     board_print(b);
 }
 
-void game_run(void) {
+void game_run(int mode) {
     Board b;
     board_init(&b);
     int player = 0;
@@ -60,8 +62,16 @@ void game_run(void) {
     board_print(&b);
 
     while (!board_is_full(&b)) {
-        int line = ask_move(&b, player);
-        if (line < 0) { printf("\nInput closed. Game aborted.\n"); return; }
+        int line;
+        if (mode == MODE_VS_BOT && player == 1) {
+            int r1, c1, r2, c2;
+            line = bot_choose_move(&b);
+            board_line_to_dots(line, &r1, &c1, &r2, &c2);
+            printf("Bot (Player B) plays: %d %d %d %d\n", r1, c1, r2, c2);
+        } else {
+            line = ask_move(&b, player);
+            if (line < 0) { printf("\nInput closed. Game aborted.\n"); return; }
+        }
         if (board_apply_move(&b, line, player) == 0)
             player = 1 - player;      /* a completed box keeps the turn */
         print_state(&b);
@@ -72,4 +82,25 @@ void game_run(void) {
     if (b.score[0] > b.score[1]) printf("Winner: Player A!\n");
     else if (b.score[1] > b.score[0]) printf("Winner: Player B!\n");
     else printf("It's a draw!\n");
+}
+
+void game_selftest(int games) {
+    int wins = 0, losses = 0, draws = 0;
+    for (int g = 0; g < games; g++) {
+        Board b;
+        board_init(&b);
+        int player = g % 2;
+        while (!board_is_full(&b)) {
+            int line;
+            if (player == 1) line = bot_choose_move(&b);
+            else { do line = rand() % NUM_LINES; while (board_is_drawn(&b, line)); }
+            if (board_apply_move(&b, line, player) == 0) player = 1 - player;
+        }
+        if (b.score[1] > b.score[0]) wins++;
+        else if (b.score[1] < b.score[0]) losses++;
+        else draws++;
+    }
+    printf("Hard bot vs random, %d games: %d wins, %d losses, %d draws\n",
+           games, wins, losses, draws);
+    bot_cleanup();
 }

@@ -65,6 +65,22 @@ int board_apply_move(Board *b, int line, int player) {
     return n;
 }
 
+LineMask board_box_mask(int box) { init_tables(); return boxMask[box]; }
+int board_line_box(int line, int i) { init_tables(); return lineBoxes[line][i]; }
+
+int board_box_sides(LineMask lines, int box) {
+    init_tables();
+    return __builtin_popcountll(lines & boxMask[box]);
+}
+
+void board_line_to_dots(int line, int *r1, int *c1, int *r2, int *c2) {
+    if (line < NUM_H) { *r1 = *r2 = line / COLS; *c1 = line % COLS; *c2 = *c1 + 1; }
+    else {
+        int k = line - NUM_H;
+        *c1 = *c2 = k % (COLS + 1); *r1 = k / (COLS + 1); *r2 = *r1 + 1;
+    }
+}
+
 int board_is_full(const Board *b) {
     return (b->lines & FULL_MASK) == FULL_MASK;
 }
