@@ -33,3 +33,16 @@ Build inside Alpine (`apk add build-base make gdb`), copy to /usr/local/bin/dots
     while true; do /usr/local/bin/dotsandboxes; done
 chmod +x it and set in /etc/inittab:
     tty1::respawn:/sbin/getty -n -l /usr/local/bin/autogame 38400 tty1
+
+## Sprint 3 - network play + multithreading
+Menu option 3, or directly: `./dotsandboxes --host 5555` and `./dotsandboxes --join <host-ip> 5555`.
+Player A = host (moves first), Player B = joining client. Only moves (`MOVE r1 c1 r2 c2`) travel over TCP;
+each side keeps its own board and applies the same rules, so both boards stay identical.
+
+- net.h/.c: TCP layer (socket, bind, listen, accept, connect, line send/receive).
+- netgame.h/.c: game session. A receiver thread applies the opponent's moves while the main thread reads
+  the local keyboard. A mutex protects the board, turn and printing; a condition variable lets the main thread
+  sleep until it is its turn (no busy-waiting). The lock is never held while blocked on fgets (avoids deadlock).
+  shutdown() at the end unblocks the receiver so pthread_join returns.
+- Debugging: `valgrind --leak-check=full ./dotsandboxes --host 5555`, `valgrind --tool=helgrind ...` (races),
+  gdb `info threads`, `thread 2`, `bt`.
